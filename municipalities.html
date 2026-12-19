@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- While the site is a preview: kept out of search engines (remove with "preview_html" in assets/i18n.js). -->
+<meta name="robots" content="noindex">
+<title>Municipalities · Girona mosquito nowcast</title>
+<meta name="description" content="Daily estimates of the activity of the tiger mosquito in Girona, from the smart-trap model of Barcelona and the weather of Girona.">
+<link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="assets/portal.css">
+<link rel="stylesheet" href="assets/regions.css">
+</head>
+<body>
+<main>
+  <h1 data-i18n="muni.title"></h1>
+  <p class="lede" data-i18n-html="muni.lede_html"></p>
+  <div class="callout" data-i18n-html="spatial.what_html"></div>
+  <p class="status" id="status"></p>
+  <div class="controls">
+    <div class="control">
+      <span data-i18n="w.area_part"></span>
+      <div class="toggle" id="part" role="group">
+        <button type="button" data-p="built" data-i18n="part.built"></button>
+        <button type="button" data-p="all" data-i18n="part.all"></button>
+      </div>
+    </div>
+    <label class="control"><span data-i18n="w.municipality"></span><select id="muni"></select></label>
+  </div>
+  <div class="two-col">
+    <section>
+      <h2 id="map-title"></h2>
+      <div class="map" id="map"></div>
+    </section>
+    <section>
+      <h2 id="place-title"></h2>
+      <div class="place-panel" id="place-panel"></div>
+      <h3 class="chart-title" id="strip-title"></h3>
+      <p class="sub" id="strip-sub"></p>
+      <div class="chart" id="strip"></div>
+    </section>
+  </div>
+  <section class="chart-block">
+    <h2 id="table-title"></h2>
+    <p class="sub" id="table-sub"></p>
+    <div class="table-wrap"><table id="table"></table></div>
+    <details class="out-list" id="out-list"></details>
+  </section>
+  <details class="info" id="robustness">
+    <summary data-i18n="robust.summary"></summary>
+    <div id="robust-body"></div>
+  </details>
+  <p class="note" id="note"></p>
+</main>
+<noscript><p style="max-width:40rem;margin:2rem auto">This site draws its charts and maps with JavaScript. <span lang="ca">Aquest lloc dibuixa els gràfics i els mapes amb JavaScript.</span> <span lang="es">Este sitio dibuja sus gráficos y mapas con JavaScript.</span></p></noscript>
+<script src="assets/vendor/d3.min.js"></script>
+<script src="assets/vendor/plot.umd.min.js"></script>
+<script src="assets/vendor/leaflet/leaflet.js"></script>
+<script src="assets/region.js"></script>
+<script src="assets/i18n.js"></script>
+<script src="assets/i18n.region.js"></script>
+<script src="assets/portal.js"></script>
+<script src="assets/regions.js"></script>
+<script src="assets/municipalities.js"></script>
+</body>
+</html>
