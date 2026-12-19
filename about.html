@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- While the site is a preview: kept out of search engines (remove with "preview_html" in assets/i18n.js). -->
+<meta name="robots" content="noindex">
+<title>About and data · Girona mosquito nowcast</title>
+<meta name="description" content="Daily estimates of the activity of the tiger mosquito in Girona, from the smart-trap model of Barcelona and the weather of Girona.">
+<link rel="stylesheet" href="assets/portal.css">
+</head>
+<body>
+<main class="prose">
+  <h1 data-i18n="about.title"></h1>
+  <p class="status" id="status"></p>
+
+  <h2 data-i18n="about.what.h"></h2>
+  <p data-i18n-html="about.what_html"></p>
+
+  <h2 data-i18n="about.how.h"></h2>
+  <p data-i18n-html="about.how_html"></p>
+
+  <h2 data-i18n="about.know.h"></h2>
+  <ul>
+    <li data-i18n="about.know.lag"></li>
+    <li data-i18n="about.know.level"></li>
+    <li data-i18n="about.know.issued"></li>
+    <li data-i18n="about.know.season"></li>
+    <li data-i18n="about.know.intervals"></li>
+  </ul>
+
+  <h2 data-i18n="about.data.h"></h2>
+  <p data-i18n-html="about.data_html"></p>
+  <dl class="files" id="files"></dl>
+
+  <h2 data-i18n="about.latest.h"></h2>
+  <p id="latest-text"></p>
+  <div class="table-wrap"><table id="inputs"></table></div>
+  <h3 data-i18n="about.runs.h"></h3>
+  <div class="table-wrap"><table id="runs"></table></div>
+
+  <h2 data-i18n="about.cite.h"></h2>
+  <p data-i18n-html="about.cite_html"></p>
+
+  <h2 data-i18n="about.funding.h"></h2>
+  <p data-i18n-html="about.funding_html"></p>
+</main>
+<noscript><p style="max-width:40rem;margin:2rem auto">This site draws its charts with JavaScript. <span lang="ca">Aquest lloc dibuixa els gràfics i els mapes amb JavaScript.</span> <span lang="es">Este sitio dibuja sus gráficos y mapas con JavaScript.</span></p></noscript>
+<script src="assets/vendor/d3.min.js"></script>
+<script src="assets/vendor/plot.umd.min.js"></script>
+<script src="assets/region.js"></script>
+<script src="assets/i18n.js"></script>
+<script src="assets/i18n.region.js"></script>
+<script src="assets/portal.js"></script>
+<script src="assets/about.js"></script>
+</body>
+</html>
