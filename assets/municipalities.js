@@ -34,11 +34,7 @@
     const tops = { built: P.niceTop(inRange.map((r) => r.index_mean)), all: P.niceTop(inRange.map((r) => r.index_all_mean)) };
     const remember = () => P.setState({ muni: chosen, part: part === "built" ? null : part });
     // the rank among the municipalities in the range, highest first
-    const ranks = () => {
-      const [m] = cols();
-      const order = inRange.slice().sort((a, b) => d3.descending(a[m], b[m]));
-      return new Map(order.map((r, i) => [r.muni, i + 1]));
-    };
+    const ranks = () => P.muniRanks(inRange, part);
     let rank = ranks();
 
     // ---- controls ----
@@ -99,56 +95,12 @@
       box.append(keys);
     };
 
-    // ---- the chosen municipality ----
+    // ---- the chosen municipality (its panel and strip: regions.js, shared with the fine map) ----
     function drawPlace() {
       const r = byId.get(chosen);
-      const [, lo, hi] = cols();
       $("place-title").textContent = `${r.name} (${r.comarca})`;
-      if (!r.in_range) {
-        $("place-panel").innerHTML = `<p>${t("muni.place.none_html", { name: r.name })}</p>`;
-        $("strip-title").textContent = "";
-        $("strip-sub").textContent = "";
-        $("strip").replaceChildren();
-        return;
-      }
-      $("place-panel").innerHTML =
-        `<div class="value">${P.fmtIndex(val(r))}</div>` +
-        `<p>${t("muni.place.value_html", { part: t("part." + part + ".of"), lo: P.fmtIndex(r[lo]), hi: P.fmtIndex(r[hi]),
-                                          rank: rank.get(r.muni), n: inRange.length, year: info.year })}</p>` +
-        `<p>${t(!r.reports ? "muni.place.n.none_html" : r.reports === 1 ? "muni.place.n.one_html" : "muni.place.n_html",
-                { reports: P.fmtNum(r.reports, 0) })}</p>` +
-        `<p>${recorded(r)}</p>`;
-      drawStrip(r);
-    }
-    // how the tiger mosquito is recorded there: its first confirmed report (by the experts, else by the experts or the AI)
-    // and its status in the status map of the species
-    function recorded(r) {
-      const out = [];
-      if (r.first_year) out.push(t("muni.place.first_html", { first: r.first_year }));
-      else if (r.first_year_reports) out.push(t("muni.place.first_reports_html", { first: r.first_year_reports }));
-      if (r.status) out.push(t("muni.place.status_html", { status: t("species.status." + r.status) }));
-      return out.join(" ");
-    }
-    // where it stands: every municipality's value as a tick, the chosen one's interval and value over them
-    function drawStrip(r) {
-      const el = $("strip");
-      const width = Math.max(280, Math.floor(el.clientWidth || 480));
-      const [m, lo, hi] = cols();
-      $("strip-title").textContent = t("muni.strip.title");
-      $("strip-sub").textContent = t("muni.strip.sub", { n: inRange.length });
-      // every municipality's value inside the axis, and the chosen one's interval
-      const xmax = Math.max(tops[part], d3.max(inRange, (d) => d[m]) || 0, r[hi] || 0);
-      el.replaceChildren(Plot.plot({
-        width, height: 74, marginLeft: 10, marginRight: 16, marginTop: 6, marginBottom: 30,
-        style: { fontFamily: "inherit", fontSize: "11px", color: P.INK2, overflow: "visible" },
-        x: { domain: [0, xmax], label: null, tickFormat: (x) => (x === 0 ? "0" : P.fmtIndex(x)), ticks: 5 },
-        y: { domain: [0, 1], axis: null },
-        marks: [
-          Plot.tickX(inRange, { x: m, y1: 0.15, y2: 0.85, stroke: "#bdbdbd", strokeWidth: 1 }),
-          Plot.rect([r], { x1: lo, x2: hi, y1: 0.32, y2: 0.68, fill: P.COLOR.presence, fillOpacity: 0.35 }),
-          Plot.dot([r], { x: m, y: 0.5, r: 5, fill: P.COLOR.presence, stroke: "#ffffff", strokeWidth: 1.5 }),
-        ],
-      }));
+      $("place-panel").innerHTML = P.muniPanelHtml(r, { part, rank, n: inRange.length, year: info.year });
+      P.muniStrip({ title: $("strip-title"), sub: $("strip-sub"), chart: $("strip") }, r, inRange, part, tops[part]);
     }
 
     // ---- the municipalities, highest first; those where the tiger mosquito is not recorded below ----

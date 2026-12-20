@@ -65,6 +65,9 @@
   // a day as the tiles name it: "Today", "Yesterday", or its date
   P.dayWord = (d) => (P.isToday(d) ? t("day.today") : P.isYesterday(d) ? t("day.yesterday") : P.fmtDay(d));
   P.fmtDayShort = (d) => (d ? dShort.format(P.day(d)) : "");
+  // the first day of a range ending on `last`: without its year when the year is the same (a range across years
+  // names both)
+  P.fmtDayFrom = (d, last) => (d && last && P.day(d).getUTCFullYear() !== P.day(last).getUTCFullYear() ? P.fmtDay(d) : P.fmtDayShort(d));
   const dWeek = new Intl.DateTimeFormat(P.locale, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
   P.fmtDayWeek = (d) => (d ? dWeek.format(P.day(d)) : "");
   // the same without the month (a narrow chart's day labels)

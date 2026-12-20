@@ -59,7 +59,7 @@
       document.getElementById("runs").innerHTML =
         `<thead><tr><th>${t("runs.started")}</th><th>${t("runs.outcome")}</th><th>${t("runs.days")}</th><th>${t("runs.note")}</th></tr></thead>` +
         "<tbody>" + recent.map((r) => {
-          const days = r.days ? t("runs.days.value", { n: r.days, first: P.fmtDayShort(r.first_day), last: P.fmtDay(r.last_day) }) : "";
+          const days = r.days ? t("runs.days.value", { n: r.days, first: P.fmtDayFrom(r.first_day, r.last_day), last: P.fmtDay(r.last_day) }) : "";
           const note = (r.note || "").replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" }[c]));
           return `<tr><td>${r.started}</td><td>${t("outcome." + r.outcome)}</td><td>${days}</td><td>${note}</td></tr>`;
         }).join("") + "</tbody>";
