@@ -98,7 +98,7 @@
           : inSeason ? t("tile.season.began", { date: P.fmtDay(s.start) })
           : s && s.start_expected ? t("tile.season.expected", { date: P.fmtDay(s.start_expected) })
           : t("tile.season.not_begun");
-        const lv = levelOf(day.catch_mean);
+        const lv = levelOf(day[seasonMeasure + "_mean"]);   // Barcelona's catch, a region's smart_trap_catch
         const level = lv ? `<div class="level level-${lv}">${meter(lv)}<span>${t("tile.level", { level: t("level." + lv) })}</span></div>` : "";
         return tile(t("tile.season.title"), t("tile.season.label"), t(inSeason ? "tile.season.in" : "tile.season.off"),
                     detail, null, level);

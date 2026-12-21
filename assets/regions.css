@@ -22,3 +22,7 @@ tr[data-m]:hover td { background: var(--surface-2); }
 details.info { max-width: 52rem; margin: 1.2rem 0; border-left: 3px solid var(--rule); padding: 0.2rem 0 0.2rem 0.8rem; font-size: 0.95rem; }
 details.info summary { cursor: pointer; font-weight: 600; }
 details.info p { margin: 0.5rem 0; }
+/* The reports map with the weather cells (reports.js): the reports' pane lets the clicks through to the cells where it
+   draws nothing; the legend's key of a day held at the edge of the fit is the cells' dashed outline. */
+.with-cells .leaflet-overlay-pane > svg { pointer-events: none; }
+.held-key { display: inline-block; width: 14px; height: 10px; border: 1.2px dashed #666666; margin-right: 0.3rem; vertical-align: -1px; }

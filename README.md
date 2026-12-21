@@ -1,17 +1,18 @@
 # Girona mosquito nowcast
 
-Daily estimates of the activity of the tiger mosquito (*Aedes albopictus*) in Girona, for the city as a whole. The
-site, [labs.mosquitoalert.com/girona-nowcast](https://labs.mosquitoalert.com/girona-nowcast/), shows them as charts,
+Daily estimates of the activity of the tiger mosquito (*Aedes albopictus*) across the province of Girona, for the
+province as a whole. The site, [labs.mosquitoalert.com/girona-nowcast](https://labs.mosquitoalert.com/girona-nowcast/), shows them as charts,
 in English, Catalan and Spanish. This repository holds the site's code; every estimate it has published is in
 [Mosquito-Alert/girona-nowcast-data](https://github.com/Mosquito-Alert/girona-nowcast-data), with a description of
 each file. The site is a preview: it is still being built, and its pages and wording may change.
 
-Girona's own smart traps do not yet feed the site. Until they do, the estimates come from the smart-trap model that
+The province's own smart traps do not yet feed the site. Until they do, the estimates come from the smart-trap model that
 the [Barcelona mosquito nowcast](https://labs.mosquitoalert.com/barcelona-nowcast/) fits every morning to Barcelona's
 smart traps, the model of the article *Nowcasting, Hindcasting, and Forecasting Urban Vector Mosquitoes for Public
-Health Decision-Making* (Palmer et al., submitted), run with the ERA5-Land weather record of Girona and with Girona's
-sunrise and sunset. The changes from day to day follow Girona's weather; the course of the season and the level are
-Barcelona's.
+Health Decision-Making* (Palmer et al., submitted). It is run hour by hour at each ERA5-Land weather cell under the
+province's built-up areas, with the cell's weather record and sunrise and sunset, and the cells are averaged by the
+province's built-up area in each (from the land cover map of the Institut Cartogràfic i Geològic de Catalunya, 2024).
+The changes from day to day follow the province's weather; the course of the season and the level are Barcelona's.
 
 ## Licence
 
