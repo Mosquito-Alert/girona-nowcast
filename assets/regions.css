@@ -26,3 +26,8 @@ details.info p { margin: 0.5rem 0; }
    draws nothing; the legend's key of a day held at the edge of the fit is the cells' dashed outline. */
 .with-cells .leaflet-overlay-pane > svg { pointer-events: none; }
 .held-key { display: inline-block; width: 14px; height: 10px; border: 1.2px dashed #666666; margin-right: 0.3rem; vertical-align: -1px; }
+/* the municipalities page with daily series: the day, the measure, the municipality and the year on one row of a wide
+   screen (the day's label wraps under the slider; long names show whole in the open list) */
+#day-control { max-width: 25rem; }
+#day-control input[type="range"] { width: min(25rem, 80vw); }
+.controls #muni { max-width: 17rem; }

@@ -21,10 +21,16 @@
       const issueDir = `archive/as_issued/${P.iso(issue).replace(/-/g, "/")}/`;
       // the files of the region's pages: the neighbourhoods' and the cells' only where those pages are
       const barris = has("barris.html"), cells = has("barris.html") || has("map.html");
+      // a region whose municipalities and weather cells have daily series of their own (Girona; build_portal.sh)
+      const muni = !!R.muni_series;
       const files = [["data/series_citywide.csv", "file.series_citywide"]]
         .concat(barris ? years.map((y) => [`data/series_barris_${y}.csv`, "file.series_barris"]) : [])
+        .concat(muni ? years.map((y) => [`data/series_municipalities_${y}.csv`, "file.series_municipalities"]) : [])
+        .concat(muni ? years.map((y) => [`data/series_cells_${y}.csv`, "file.series_cells"]) : [])
         .concat([["data/provisional_citywide.csv", "file.provisional_citywide"]],
                 barris ? [["data/provisional_barris.csv", "file.provisional_barris"]] : [],
+                muni ? [["data/provisional_municipalities.csv", "file.provisional_municipalities"],
+                        ["data/provisional_cells.csv", "file.provisional_cells"], ["data/geo/cells.geojson", "file.geo_cells_era5"]] : [],
                 latest.hourly ? [["data/hourly_citywide.csv", "file.hourly_citywide"]] : [])
         .concat(R.season_measure ? [["data/season.csv", "file.season"]] : [])
         .concat(cells ? years.map((y) => [`data/cells_400m_${y}.csv`, "file.cells"]) : [])

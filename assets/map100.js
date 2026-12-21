@@ -5,8 +5,12 @@
    shows its own value. A click (or tap) on a municipality shows it below the map, as Barcelona's street level shows a
    400 m cell (John, 20 December 2026: the click opened the municipalities page instead): its value over its built-up
    areas with its 90% interval and its rank, its reports, how the tiger mosquito is recorded there, and where it stands
-   among the others (regions.js, shared with the municipalities page). The chosen municipality and the transparency are
-   kept in the address (#muni=170792&t=percent). */
+   among the others (regions.js, shared with the municipalities page). Where the municipalities have daily series of
+   their own (settings cells: municipalities; Girona, John, 21 December 2026: "the 2026 nowcast time series when you click
+   on municipalities or on the 100m map cells"), the click also shows the place's expected catch day by day: the series of
+   its weather cell (data/series_cells_<year>.csv), whose square is outlined on the map, beside the province's; a place
+   whose cell has no built-up area takes the nearest cell that has one. The chosen municipality, the cell and the
+   transparency are kept in the address (#muni=170792&cell=p493cc6bb37e8&t=percent). */
 (function () {
   "use strict";
   const P = window.Portal, t = P.t;
@@ -15,6 +19,23 @@
   Promise.all([P.json("data/spatial.json"), P.csv("data/municipalities.csv"), P.json("data/geo/municipalities.geojson")])
     .then(([info, rows, geo]) => draw(info, rows, geo))
     .catch(P.fail);
+
+  // the weather cells' days and the province's (the year of the newest issue), where the region has them; without them
+  // a click shows the municipality alone
+  function loadCells() {
+    if (!P.REGION.muni_series) return Promise.resolve(null);
+    return P.json("data/cells.json").then((ci) => {
+      const years = [].concat(ci.years || []);
+      if (!years.length) return null;
+      const year = d3.max(years);
+      const inYear = (r) => r.date.getUTCFullYear() === year;
+      return Promise.all([P.json("data/geo/cells.geojson"), P.csv(`data/series_cells_${year}.csv`),
+                          P.csv("data/provisional_cells.csv").catch(() => []),
+                          P.csv("data/series_citywide.csv"), P.csv("data/provisional_citywide.csv").catch(() => [])])
+        .then(([geo, rows, prov, city, provCity]) => ({ m: ci.measure || "smart_trap_catch", year, geo, rows, prov: prov.filter(inYear),
+                                                        city: city.filter(inYear), provCity: provCity.filter(inYear) }));
+    }).catch((err) => { console.error(err); return null; });
+  }
 
   function draw(info, rows, geo) {
     const $ = (id) => document.getElementById(id);
@@ -58,7 +79,7 @@
         l.bindTooltip(() => tipHtml(f.properties.muni), { sticky: true });
         l.on("mouseover", () => l.setStyle({ weight: 2, color: P.INK, opacity: 1 }));
         l.on("mouseout", () => outlines.resetStyle(l));
-        l.on("click", (e) => { l.closeTooltip(); choose(f.properties.muni, e.latlng); });
+        l.on("click", (e) => { l.closeTooltip(); cellsReady.then(() => choose(f.properties.muni, e.latlng)); });
       },
     }).addTo(map);
     const layers = L.control.layers(null, { [t("map100.outlines")]: outlines }, { collapsed: false, position: "topright" }).addTo(map);
@@ -84,23 +105,28 @@
     $("note").innerHTML = t("map100.note_html", { ...words, top: P.fmtIndex(m100.top), href: P.dataUrl(m100.geotiff),
                                                   size: P.fmtNum(m100.geotiff_bytes / 1e6, 1) });
 
-    // ---- the chosen municipality: outlined on the map, a popup where it was clicked, its panel below the map ----
-    let chosen = null, outline = null;
+    // ---- the chosen municipality: outlined on the map, a popup where it was clicked, its panel below the map; and the
+    // place's weather cell (its square outlined dashed), its days below the panel ----
+    let chosen = null, outline = null, cell = null, cellOutline = null, cells = null;
+    const cellsReady = loadCells().then((c) => { cells = c && prepCells(c); return cells; });
     const popupHtml = (r) => `<strong>${r.name}</strong> (${r.comarca})<br>` +
       (r.in_range ? valueLine(r) + "<br>" + t("map100.popup.rank", { rank: rank.get(r.muni), n: inRange.length }) : t("muni.none")) +
+      // the newest day's expected catch, where the place's own cell has an estimate
+      (cells && cell && cell.inside ? "<br>" + cellNewest(cell) : "") +
       `<br><button type="button" class="link-button" data-go="place">${t("map100.popup.more")}</button>`;
     map.on("popupopen", (e) => {
       const b = e.popup.getElement() && e.popup.getElement().querySelector("[data-go]");
       if (b) b.addEventListener("click", () => $("place").scrollIntoView({ behavior: "smooth", block: "start" }));
     });
-    function choose(m, latlng) {
+    function choose(m, latlng, cellId) {
       const r = byId.get(m);
       const f = geo.features.find((g) => g.properties.muni === m);
       if (!r || !f) return;
       chosen = r;
       if (outline) map.removeLayer(outline);
       outline = L.geoJSON(f, { interactive: false, style: { fill: false, color: P.INK, weight: 2.5, opacity: 1 } }).addTo(map);
-      P.setState({ muni: m });
+      if (cells) chooseCell(latlng ? nearestCell(latlng) : cells.props.has(cellId) ? { cell: cellId, inside: true } : null);
+      P.setState({ muni: m, cell: cell ? cell.cell : null });
       drawPlace();
       // the map moves so that the popup stays below the box of layers in the top corner (on a phone it would open
       // under it)
@@ -114,12 +140,63 @@
       $("place-panel").innerHTML = P.muniPanelHtml(r, { part: "built", rank, n: inRange.length, year: info.year });
       P.muniStrip({ title: $("strip-title"), sub: $("strip-sub"), chart: $("strip") }, r, inRange, "built", stripTop);
       $("place-note").innerHTML = t("map100.place.note_html", { href: `municipalities.html#muni=${r.muni}` });
+      drawCell();
       $("place").hidden = false;
       $("place-hint").hidden = true;
     }
+
+    // ---- the weather cells: the place's cell, its newest day for the popup, its days against the province's ----
+    function prepCells(c) {
+      const all = c.rows.concat(c.prov);
+      const provDays = new Set(c.prov.map((r) => +r.date));
+      return { ...c, provDays, byCell: d3.group(c.rows, (r) => r.cell), provByCell: d3.group(c.prov, (r) => r.cell),
+               props: new Map(c.geo.features.map((f) => [f.properties.cell, f])),
+               cityByDay: new Map(c.city.concat(c.provCity).map((r) => [+r.date, r])),
+               newest: d3.max(all, (r) => r.date) };
+    }
+    // the cell whose square holds the place (the squares are 0.1° across, centred on the grid points), else the nearest
+    function nearestCell(ll) {
+      let best = null, bd = Infinity;
+      for (const [id, f] of cells.props) {
+        const dy = ll.lat - f.properties.latitude, dx = ll.lng - f.properties.longitude;
+        const d = dx * dx + dy * dy;
+        if (d < bd) { bd = d; best = { cell: id, inside: Math.abs(dy) <= 0.0501 && Math.abs(dx) <= 0.0501 }; }
+      }
+      return best;
+    }
+    function chooseCell(c) {
+      cell = c;
+      if (cellOutline) { map.removeLayer(cellOutline); cellOutline = null; }
+      if (!c) return;
+      cellOutline = L.geoJSON(cells.props.get(c.cell), { interactive: false,
+        style: { fill: false, color: P.COLOR[cells.m], weight: 2, opacity: 0.9, dashArray: "6,4" } }).addTo(map);
+    }
+    function cellNewest(c) {
+      const x = (cells.byCell.get(c.cell) || []).concat(cells.provByCell.get(c.cell) || []).find((r) => +r.date === +cells.newest);
+      if (!x) return "";
+      const day = cells.provDays.has(+x.date) ? t("cells.day.prov", { day: P.fmtDay(x.date) }) : P.fmtDay(x.date);
+      return t("map100.popup.catch", { day, value: P.fmtValue(cells.m)(x[cells.m + "_mean"]) });
+    }
+    function drawCell() {
+      const box = $("cell-block");
+      if (!cells || !cell) { box.hidden = true; return; }
+      box.hidden = false;
+      const m = cells.m, fv = P.fmtValue(m);
+      $("cell-title").textContent = t("map100.cell.title", { year: cells.year });
+      $("cell-sub").textContent = t(cell.inside ? "map100.cell.sub" : "map100.cell.sub.nearest") +
+        (cells.prov.length ? " " + t("chart.sub.provisional") : "");
+      $("cell-legend").innerHTML =
+        `<span class="key"><span class="line" style="border-color:${P.COLOR[m]}"></span>${t("map100.cell.this")}</span>` +
+        `<span class="key"><span class="line" style="border-color:#8c8c8c"></span>${t("w.city")}</span>`;
+      P.seriesChart($("cell-chart"), {
+        rows: P.pick(cells.byCell.get(cell.cell) || [], m), prov: P.pick(cells.provByCell.get(cell.cell) || [], m), measure: m,
+        ref: P.pick(cells.city, m), refProv: P.pick(cells.provCity, m), height: 220,
+        tip: (d) => P.tipText(m, d, `${t("w.city")}: ${fv((cells.cityByDay.get(+d.date) || {})[m + "_mean"])}`),
+      });
+    }
     P.onResize(() => { if (chosen) drawPlace(); });
-    // a municipality in the address (#muni=…) is chosen again, without its popup
-    const asked = P.getState().muni;
-    if (asked && byId.has(asked)) choose(asked, null);
+    // a municipality in the address (#muni=…, and its cell: &cell=…) is chosen again, without its popup
+    const st = P.getState();
+    cellsReady.then(() => { if (st.muni && byId.has(st.muni)) choose(st.muni, null, st.cell); });
   }
 })();

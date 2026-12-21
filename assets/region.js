@@ -11,5 +11,6 @@ window.PORTAL_REGION = {
   "basemap": "icgc",
   "funding_footer": true,
   "cells": false,
+  "muni_series": true,
   "first_day": "2025-01-01"
 };
