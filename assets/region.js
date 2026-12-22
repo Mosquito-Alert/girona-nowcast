@@ -12,5 +12,6 @@ window.PORTAL_REGION = {
   "funding_footer": true,
   "cells": false,
   "muni_series": true,
+  "check_trap": true,
   "first_day": "2025-01-01"
 };
