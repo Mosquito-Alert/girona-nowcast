@@ -1,45 +1,49 @@
 /* The municipalities page of a region whose municipalities have daily series of their own (settings cells:
    municipalities; Girona: John, 21 December 2026, "I definitely want the Girona site to look analogous to the Barcelona
    one"): Barcelona's neighbourhoods page (portal/assets/barris.js) for the municipalities, with the presence model's
-   index as the second measure.
+   probability of presence as the second measure.
    - The expected catch, day by day (R/region_cells.R, region_muni_series_files()): the municipalities on a chosen day on
      the map, one municipality's days beside the province's, every municipality by day, and the chosen day as a table.
      The slider also runs over the provisional days, from the morning's weather forecast.
-   - The index (the year's, from Mosquito Alert's reports; the page it replaces, municipalities.js): the map over the
+   - The probability of presence (the year's, from Mosquito Alert's reports; the page it replaces, municipalities.js;
+     called its index until 23 December 2026): the map over the
      built-up areas or the whole of each municipality, the municipality's panel and where it stands among the others
      (regions.js, shared with the 100 m map), the municipalities from highest to lowest, and the robustness checks.
-   The chosen municipality's days and its index are shown with either measure, as Barcelona's page shows both of a
-   neighbourhood's. The choices are kept in the address (#muni=170792&day=2026-12-20&measure=index&part=all&year=2025). */
+   The chosen municipality's days and its probability of presence are shown with either measure, as Barcelona's page
+   shows both of a neighbourhood's. The year menu has the years of both (John, 23 December 2026: the model's years since
+   2018, as Barcelona's street level): a year without daily estimates shows the probability of presence alone. The
+   choices are kept in the address (#muni=170792&day=2026-12-20&measure=index&part=all&year=2025). */
 (function () {
   "use strict";
   const P = window.Portal, t = P.t;
   P.frame("municipalities.html", "muni.title");
   const M = (P.REGION.measures || [])[0] || "smart_trap_catch";
 
-  P.json("data/latest.json")
-    .then((latest) => {
+  Promise.all([P.json("data/latest.json"), P.json("data/spatial.json")])
+    .then(([latest, info]) => {
       P.status(document.getElementById("status"), latest);
-      const years = latest.years;
-      let year = +P.getState().year || years[years.length - 1];
+      const entries = P.spatialYears(info);
+      const dayYears = [].concat(latest.years || []);
+      const years = Array.from(new Set(dayYears.concat(entries.map((e) => e.year)))).sort(d3.ascending);
+      let year = +P.getState().year;
       if (!years.includes(year)) year = years[years.length - 1];
-      if (years.length > 1) {
-        const sel = document.getElementById("year");
-        sel.innerHTML = years.map((y) => `<option value="${y}"${y === year ? " selected" : ""}>${y}</option>`).join("");
-        sel.addEventListener("change", () => { P.setState({ year: sel.value, day: null }); location.reload(); });
-        document.getElementById("year-control").hidden = false;
-      }
+      P.yearMenu(years, year, { day: null });
+      // the year's probability of presence: its own, else the newest (a year of daily estimates the model has not reached)
+      const entry = entries.find((e) => e.year === year) || entries[entries.length - 1];
+      const daily = dayYears.includes(year);
       // The provisional days are optional: without their files the series end with the last day issued.
       const inYear = (r) => r.date.getUTCFullYear() === year;
-      return Promise.all([P.csv(`data/series_municipalities_${year}.csv`), P.csv("data/series_citywide.csv"),
-                          P.csv("data/provisional_municipalities.csv").catch(() => []),
-                          P.csv("data/provisional_citywide.csv").catch(() => []),
-                          P.json("data/spatial.json"), P.csv("data/municipalities.csv"), P.json("data/geo/municipalities.geojson")])
-        .then(([rows, city, provRows, provCity, info, munis, geo]) =>
-          init(year, rows, city.filter(inYear), provRows.filter(inYear), provCity.filter(inYear), info, munis, geo));
+      const some = (p) => (daily ? p() : Promise.resolve([]));
+      return Promise.all([some(() => P.csv(`data/series_municipalities_${year}.csv`)), some(() => P.csv("data/series_citywide.csv")),
+                          some(() => P.csv("data/provisional_municipalities.csv").catch(() => [])),
+                          some(() => P.csv("data/provisional_citywide.csv").catch(() => [])),
+                          P.muniCsv(entry.municipalities.file), P.json("data/geo/municipalities.geojson")])
+        .then(([rows, city, provRows, provCity, munis, geo]) =>
+          init(year, daily, rows, city.filter(inYear), provRows.filter(inYear), provCity.filter(inYear), info, entry, munis, geo));
     })
     .catch(P.fail);
 
-  function init(year, rows, city, provRows, provCity, info, munis, geo) {
+  function init(year, daily, rows, city, provRows, provCity, info, entry, munis, geo) {
     const $ = (id) => document.getElementById(id);
     const byId = new Map(munis.map((r) => [r.muni, r]));
     const inRange = munis.filter((r) => r.in_range);
@@ -58,18 +62,20 @@
     const cityByDay = new Map(city.concat(provCity).map((r) => [+r.date, r]));
     // one colour scale for the whole year, as Barcelona's neighbourhoods: a colour means the same on every day
     const topCatch = P.niceTop(all.map((r) => r[M + "_mean"]));
-    const topIndex = { built: P.niceTop(inRange.map((r) => r.index_mean)), all: P.niceTop(inRange.map((r) => r.index_all_mean)) };
+    const topIndex = { built: P.muniTop(info, "built", inRange), all: P.muniTop(info, "all", inRange) };     // shared by the years
     const fc = P.fmtValue(M);
     const dayText = (d) => (provDays.has(+d) ? t("cells.day.prov", { day: P.fmtDay(d) }) : P.fmtDay(d));
-    const statusDate = info.known_range && info.known_range.status_date;
-    const words = { year: info.year, fitted: P.fmtDay(info.fitted), first: P.fmtDay(info.first_day), last: P.fmtDay(info.last_day),
+    // the status map's date: the year's, else the newest year's (the note says from which year it counts)
+    const statusDate = (entry.known_range && entry.known_range.status_date) || (info.known_range && info.known_range.status_date);
+    const words = { year: entry.year, fitted: P.fmtDay(info.fitted), first: P.fmtDay(entry.first_day), last: P.fmtDay(entry.last_day),
                     reports_to: P.fmtDay(info.reports_to), status_date: statusDate ? P.fmtDay(statusDate) : "–",
                     n: inRange.length, all: munis.length };
     document.querySelectorAll("[data-i18n-html='spatial.what_html']").forEach((el) => { el.innerHTML = t("spatial.what_html", words); });
 
     // ---- the reader's choices ----
     const st = P.getState();
-    let measure = st.measure === "index" ? "index" : "catch";
+    // a year without daily estimates: the probability of presence alone
+    let measure = !daily || st.measure === "index" ? "index" : "catch";
     let part = st.part === "all" ? "all" : "built";
     let di = days.length - 1;
     if (st.day) { const i = days.findIndex((d) => P.iso(d) === st.day); if (i >= 0) di = i; }
@@ -80,8 +86,9 @@
     };
     let chosen = byId.has(st.muni) ? st.muni : highest() || order[0];
     let rank = P.muniRanks(inRange, part);
-    const remember = () => P.setState({ muni: chosen, day: P.iso(days[di]), measure: measure === "index" ? "index" : null,
-                                        part: part === "built" ? null : part });
+    const remember = () => P.setState({ muni: chosen, day: daily ? P.iso(days[di]) : null,
+                                        measure: measure === "index" && daily ? "index" : null, part: part === "built" ? null : part });
+    if (!daily) $("measure").closest(".control").hidden = true;
 
     // ---- controls ----
     const slider = $("day");
@@ -152,7 +159,7 @@
     const drawLegend = () => {
       const box = legend.getContainer();
       if (measure !== "index") { box.replaceChildren(P.legend(M, topCatch, t("m." + M), 220)); return; }
-      box.replaceChildren(P.indexLegend(topIndex[part], t("w.index_" + part), 220));
+      box.replaceChildren(P.indexLegend(topIndex[part], t("w.index"), 220));     // the part is in the title
       const keys = document.createElement("div");
       keys.className = "legend-keys";
       keys.innerHTML = `<span><span class="swatch none"></span>${t("legend.none")}</span>`;
@@ -162,6 +169,8 @@
     // ---- the chosen municipality: its days beside the province's, then its index (regions.js) ----
     function drawSeries() {
       $("place-title").textContent = `${nameOf(chosen)} (${comarcaOf(chosen)})`;
+      ["series-title", "series-sub", "series-legend", "chart-muni"].forEach((id) => { $(id).hidden = !daily; });
+      if (!daily) return;
       $("series-title").textContent = t("muni.series.title", { year });
       $("series-sub").textContent = t("muni.series.sub") + (provRows.length ? " " + t("chart.sub.provisional") : "");
       $("series-legend").innerHTML =
@@ -175,10 +184,10 @@
     }
     function drawPlace() {
       const r = byId.get(chosen);
-      $("index-title").textContent = t("muni.index.title", { year: info.year });
+      $("index-title").textContent = t("muni.index.title", { year: entry.year });
       $("index-status").innerHTML = t("spatial.status_html", words);
       if (!r) { $("place-panel").innerHTML = ""; return; }
-      $("place-panel").innerHTML = P.muniPanelHtml(r, { part, rank, n: inRange.length, year: info.year });
+      $("place-panel").innerHTML = P.muniPanelHtml(r, { part, rank, n: inRange.length, year: entry.year });
       P.muniStrip({ title: $("strip-title"), sub: $("strip-sub"), chart: $("strip") }, r, inRange, part, topIndex[part]);
     }
 
@@ -186,6 +195,8 @@
     // day: one row each, by name. A comarca keeps the rows few enough to name, in a province (Girona, 221
     // municipalities) as in Catalonia (947; John, 21 December 2026: the portals should work the same). ----
     function drawHeat() {
+      $("heat-block").hidden = !daily;
+      if (!daily) return;
       const el = $("heat");
       const width = Math.max(320, Math.floor(el.clientWidth || 900));
       const narrow = width < 640;
@@ -257,7 +268,7 @@
             `<circle cx="${x(r[c]).toFixed(1)}" cy="6" r="3" fill="${P.COLOR.presence}"></circle></svg>`;
         };
         const rs = inRange.slice().sort((a, b) => d3.descending(a[c], b[c]));
-        $("table-title").textContent = t("muni.table.title", { year: info.year });
+        $("table-title").textContent = t("muni.table.title", { year: entry.year });
         $("table-sub").textContent = t("muni.table.sub_" + part);
         $("table-sub").hidden = false;
         const head = `<thead><tr><th class="num">${t("w.rank")}</th><th>${t("w.municipality")}</th><th>${t("w.comarca")}</th>` +
@@ -277,17 +288,17 @@
       table.querySelectorAll("tbody tr").forEach((tr) => tr.addEventListener("click", () => choose(tr.dataset.m, true)));
     }
 
-    // ---- the robustness checks of the index (as on the page this one replaces) ----
+    // ---- the robustness checks of the probability of presence (as on the page this one replaces) ----
     function drawRobust() {
       const count = (f) => P.fmtNum(inRange.filter(f).length, 0);
       const min = info.municipalities.few_reports;
       let html = t("robust.few_html", { n: P.fmtNum(inRange.length, 0), few: count((r) => r.few_reports), none: count((r) => !r.reports),
                                         few_part: count((r) => r.few_participants), min });
-      const rb = info.robustness;
+      const rb = entry.robustness;
       if (rb && rb.spearman != null && rb.largest_fall) {
         const solid = rb.spearman_solid != null
           ? t("robust.solid", { spearman: P.fmtNum(rb.spearman_solid, 2), solid: P.fmtNum(rb.solid, 0), min }) : "";
-        html += t("robust.check_html", { presences: P.fmtNum(rb.presences, 0), presences_comparison: P.fmtNum(rb.presences_comparison, 0),
+        html += t("robust.check_html", { year: entry.year, presences: P.fmtNum(rb.presences, 0), presences_comparison: P.fmtNum(rb.presences_comparison, 0),
                                          m: P.fmtNum(rb.municipalities, 0), spearman: P.fmtNum(rb.spearman, 2), solid_part: solid,
                                          top: rb.top, top_shared: rb.top_shared, fall_from: rb.largest_fall.from, fall_to: rb.largest_fall.to });
       }
@@ -295,8 +306,8 @@
     }
 
     function titles() {
-      $("day-label").textContent = dayText(days[di]);
-      $("map-title").textContent = measure === "index" ? t("muni.map.title_" + part, { year: info.year })
+      $("day-label").textContent = daily ? dayText(days[di]) : "";
+      $("map-title").textContent = measure === "index" ? t("muni.map.title_" + part, { year: entry.year })
         : t("muni.map.title_catch", { measure: t("m." + M), date: dayText(days[di]) });
       mButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.m === measure)));
       pButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.p === part)));
@@ -349,7 +360,8 @@
       remember();
     }
     $("catch-note").innerHTML = t("muni.daily.note_html", { year, href: P.dataUrl(`data/series_municipalities_${year}.csv`) });
-    $("note").innerHTML = t("muni.note_html", { ...words, csv: P.dataUrl(info.municipalities.file), geo: P.dataUrl(info.municipalities.geo) });
+    $("note").innerHTML = t("muni.note_html", { ...words, csv: P.dataUrl(entry.municipalities.file), csv_name: entry.municipalities.file.split("/").pop(),
+                                                geo: P.dataUrl(info.municipalities.geo) });
     titles();
     drawLegend();
     drawSeries();

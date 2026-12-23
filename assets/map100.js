@@ -1,7 +1,8 @@
-/* The fine map (a region with a presence model; Girona, John, 19 December 2026; Catalonia): the model's index for each
-   square of the area (Girona 100 m, Catalonia 200 m: spatial.json's map_<side>m), drawn as an image over the background
-   map (data/map_<side>m_<year>.png), under the municipalities' outlines; grey where the tiger mosquito is not recorded in
-   a municipality yet. A slider on the map makes the drawing more or less transparent; a municipality under the pointer
+/* The fine map (a region with a presence model; Girona, John, 19 December 2026; Catalonia): the model's probability of
+   presence for each square of the area (Girona 100 m, Catalonia 200 m: spatial.json's map of the year), drawn as an
+   image over the background map (data/map_<side>m_<year>.png), under the municipalities' outlines; grey where the tiger
+   mosquito is not recorded in a municipality in that year. A year menu shows each year of the model (John, 23 December
+   2026: every year since 2018, as Barcelona's street level), on one colour scale. A slider on the map makes the drawing more or less transparent; a municipality under the pointer
    shows its own value. A click (or tap) on a municipality shows it below the map, as Barcelona's street level shows a
    400 m cell (John, 20 December 2026: the click opened the municipalities page instead): its value over its built-up
    areas with its 90% interval and its rank, its reports, how the tiger mosquito is recorded there, and where it stands
@@ -10,24 +11,33 @@
    on municipalities or on the 100m map cells"), the click also shows the place's expected catch day by day: the series of
    its weather cell (data/series_cells_<year>.csv), whose square is outlined on the map, beside the province's; a place
    whose cell has no built-up area takes the nearest cell that has one. The chosen municipality, the cell and the
-   transparency are kept in the address (#muni=170792&cell=p493cc6bb37e8&t=percent). */
+   transparency are kept in the address (#muni=170792&cell=p493cc6bb37e8&t=percent&year=2025). The cell's days are
+   shown for the years that have them. */
 (function () {
   "use strict";
   const P = window.Portal, t = P.t;
   P.frame("map100.html", "map100.title");
 
-  Promise.all([P.json("data/spatial.json"), P.csv("data/municipalities.csv"), P.json("data/geo/municipalities.geojson")])
-    .then(([info, rows, geo]) => draw(info, rows, geo))
+  P.json("data/spatial.json")
+    .then((info) => {
+      const entries = P.spatialYears(info);
+      const years = entries.map((e) => e.year);
+      let year = +P.getState().year;
+      if (!years.includes(year)) year = years[years.length - 1];
+      P.yearMenu(years, year, { muni: null, cell: null });
+      const entry = entries.find((e) => e.year === year);
+      return Promise.all([P.muniCsv(entry.municipalities.file), P.json("data/geo/municipalities.geojson")])
+        .then(([rows, geo]) => draw(info, entry, rows, geo));
+    })
     .catch(P.fail);
 
-  // the weather cells' days and the province's (the year of the newest issue), where the region has them; without them
-  // a click shows the municipality alone
-  function loadCells() {
+  // the weather cells' days and the province's in the year shown, where the region has them for that year; without
+  // them a click shows the municipality alone
+  function loadCells(year) {
     if (!P.REGION.muni_series) return Promise.resolve(null);
     return P.json("data/cells.json").then((ci) => {
       const years = [].concat(ci.years || []);
-      if (!years.length) return null;
-      const year = d3.max(years);
+      if (!years.includes(year)) return null;
       const inYear = (r) => r.date.getUTCFullYear() === year;
       return Promise.all([P.json("data/geo/cells.geojson"), P.csv(`data/series_cells_${year}.csv`),
                           P.csv("data/provisional_cells.csv").catch(() => []),
@@ -37,14 +47,15 @@
     }).catch((err) => { console.error(err); return null; });
   }
 
-  function draw(info, rows, geo) {
+  function draw(info, entry, rows, geo) {
     const $ = (id) => document.getElementById(id);
-    const m100 = info[Object.keys(info).find((k) => /^map_\d+m$/.test(k))];
+    const m100 = entry.map;
+    const year = entry.year;
     const byId = new Map(rows.map((r) => [r.muni, r]));
     const inRange = rows.filter((r) => r.in_range);
     const rank = P.muniRanks(inRange, "built");
-    const stripTop = P.niceTop(inRange.map((r) => r.index_mean));     // as on the municipalities page
-    const words = { res: m100.resolution_m || 100, year: info.year, fitted: P.fmtDay(info.fitted), first: P.fmtDay(info.first_day), last: P.fmtDay(info.last_day),
+    const stripTop = P.muniTop(info, "built", inRange);     // as on the municipalities page
+    const words = { res: m100.resolution_m || 100, year, fitted: P.fmtDay(info.fitted), first: P.fmtDay(entry.first_day), last: P.fmtDay(entry.last_day),
                     reports_to: P.fmtDay(info.reports_to), n: inRange.length, all: rows.length };
     $("map-title").textContent = t("map100.title", words);
     document.title = t("map100.title", words) + " · " + t("site.name");
@@ -65,8 +76,9 @@
       const r = byId.get(f.properties.muni);
       return { color: P.INK2, weight: 0.6, opacity: 0.6, fill: true, ...(r && r.in_range ? { fillOpacity: 0 } : NONE) };
     };
-    const valueLine = (r) => `${t("map100.tip.muni")}: ${P.fmtIndex(r.index_mean)} (${t("w.interval")}: ` +
-      t("w.range", { lo: P.fmtIndex(r.index_q05), hi: P.fmtIndex(r.index_q95) }) + ")";
+    const [cMean, cLo, cHi] = P.partCols("built");
+    const valueLine = (r) => `${t("map100.tip.muni")}: ${P.fmtIndex(r[cMean])} (${t("w.interval")}: ` +
+      t("w.range", { lo: P.fmtIndex(r[cLo]), hi: P.fmtIndex(r[cHi]) }) + ")";
     const tipHtml = (m) => {
       const r = byId.get(m);
       if (!r) return "";
@@ -108,7 +120,7 @@
     // ---- the chosen municipality: outlined on the map, a popup where it was clicked, its panel below the map; and the
     // place's weather cell (its square outlined dashed), its days below the panel ----
     let chosen = null, outline = null, cell = null, cellOutline = null, cells = null;
-    const cellsReady = loadCells().then((c) => { cells = c && prepCells(c); return cells; });
+    const cellsReady = loadCells(year).then((c) => { cells = c && prepCells(c); return cells; });
     const popupHtml = (r) => `<strong>${r.name}</strong> (${r.comarca})<br>` +
       (r.in_range ? valueLine(r) + "<br>" + t("map100.popup.rank", { rank: rank.get(r.muni), n: inRange.length }) : t("muni.none")) +
       // the newest day's expected catch, where the place's own cell has an estimate
@@ -137,9 +149,9 @@
       if (!chosen) return;
       const r = chosen;
       $("place-title").textContent = `${r.name} (${r.comarca})`;
-      $("place-panel").innerHTML = P.muniPanelHtml(r, { part: "built", rank, n: inRange.length, year: info.year });
+      $("place-panel").innerHTML = P.muniPanelHtml(r, { part: "built", rank, n: inRange.length, year });
       P.muniStrip({ title: $("strip-title"), sub: $("strip-sub"), chart: $("strip") }, r, inRange, "built", stripTop);
-      $("place-note").innerHTML = t("map100.place.note_html", { href: `municipalities.html#muni=${r.muni}` });
+      $("place-note").innerHTML = t("map100.place.note_html", { href: `municipalities.html#muni=${r.muni}&year=${year}` });
       drawCell();
       $("place").hidden = false;
       $("place-hint").hidden = true;
