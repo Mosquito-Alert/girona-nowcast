@@ -6,13 +6,15 @@ in English, Catalan and Spanish. This repository holds the site's code; every es
 [Mosquito-Alert/girona-nowcast-data](https://github.com/Mosquito-Alert/girona-nowcast-data), with a description of
 each file. The site is a preview: it is still being built, and its pages and wording may change.
 
-The province's own smart traps do not yet feed the site. Until they do, the estimates come from the smart-trap model that
-the [Barcelona mosquito nowcast](https://labs.mosquitoalert.com/barcelona-nowcast/) fits every morning to Barcelona's
-smart traps, the model of the article *Nowcasting, Hindcasting, and Forecasting Urban Vector Mosquitoes for Public
-Health Decision-Making* (Palmer et al., submitted). It is run hour by hour at each ERA5-Land weather cell under the
+The estimates come from the smart-trap model of the article *Nowcasting, Hindcasting, and Forecasting Urban Vector
+Mosquitoes for Public Health Decision-Making* (Palmer et al., submitted), developed for the
+[Barcelona mosquito nowcast](https://labs.mosquitoalert.com/barcelona-nowcast/). It is fitted every morning to smart
+traps located in Barcelona municipality and Girona province, each trap with the weather of its own place (until
+28 December 2026, to smart traps located in Barcelona municipality only). It is run hour by hour at each ERA5-Land weather cell under the
 province's built-up areas, with the cell's weather record and sunrise and sunset, and the cells are averaged by the
 province's built-up area in each (from the land cover map of the Institut Cartogràfic i Geològic de Catalunya, 2024).
-The changes from day to day follow the province's weather; the course of the season and the level are Barcelona's.
+The changes from day to day follow the province's weather; the course of the season and the level come from the
+traps, most of them in Barcelona.
 
 ## Licence
 

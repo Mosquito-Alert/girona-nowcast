@@ -235,9 +235,11 @@
         });
         el.replaceChildren(chart);
         const fmt2 = (x) => P.fmtNum(x, 1);
-        $("check-note").textContent = t("check.note", {
+        // a trap that is one of the model's traps (in_model_since) has its own note (the check is no longer independent)
+        $("check-note").textContent = t(checkInfo.in_model_since ? "check.note.in_model" : "check.note", {
           level: fmt2(checkInfo.level), lo: fmt2(checkInfo.level_q025), hi: fmt2(checkInfo.level_q975), weeks: info.weeks,
-          rho: info.rho == null ? "–" : P.fmtNum(info.rho, 2), date: P.fmtDay(checkInfo.asof) });
+          rho: info.rho == null ? "–" : P.fmtNum(info.rho, 2), date: P.fmtDay(checkInfo.asof),
+          since: checkInfo.in_model_since ? P.fmtDay(checkInfo.in_model_since) : "" });
       }
 
       const dayLabel = (d) => {
