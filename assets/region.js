@@ -9,6 +9,7 @@ window.PORTAL_REGION = {
   "season_measure": "smart_trap_catch",
   "inputs": ["weather", "smart_traps"],
   "basemap": "icgc",
+  "min_zoom": 7,
   "funding_footer": true,
   "cells": false,
   "muni_series": true,

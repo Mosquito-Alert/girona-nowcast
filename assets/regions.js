@@ -39,6 +39,38 @@
     const tops = info.municipalities && info.municipalities.top;
     return tops && tops[part] ? tops[part] : P.niceTop(inRange.map((r) => r[P.partCols(part)[0]]));
   };
+  // ---- inset maps: an area far from the rest (Spain's Canary Islands, John, 28 December 2026: spatial.json's insets,
+  // each { id, bounds }) in a box in the lower left corner of the main map, on the same base map, with a fixed view;
+  // the main map then opens on the rest (main_bounds). Returns, for each inset, { id, bounds, map, has(feature) }: the
+  // pages draw their layers on it as on the main map. ----
+  const firstPoint = (g) => { let c = g.coordinates; while (Array.isArray(c[0])) c = c[0]; return L.latLng(c[1], c[0]); };
+  P.insets = (map, info) => (info.insets || []).map((ins) => {
+    const home = map.getContainer();
+    const box = L.DomUtil.create("div", "map-inset", home);
+    box.id = `${home.id}-inset-${ins.id}`;
+    L.DomEvent.disableClickPropagation(box);
+    L.DomEvent.disableScrollPropagation(box);
+    // on a narrow map (a phone's) the legend would cover the corner: the inset then goes under the map, as wide as it
+    const place = () => {
+      const narrow = home.clientWidth < 480;
+      if (narrow === box.classList.contains("below")) return;
+      box.classList.toggle("below", narrow);
+      if (narrow) home.insertAdjacentElement("afterend", box); else home.appendChild(box);
+    };
+    place();
+    const m = P.baseMap(box.id, { minZoom: 4, zoom: false });
+    ["dragging", "touchZoom", "doubleClickZoom", "scrollWheelZoom", "boxZoom", "keyboard"].forEach((h) => m[h] && m[h].disable());
+    m.attributionControl.remove();
+    const label = L.DomUtil.create("div", "map-inset-label", box);
+    label.textContent = P.t("inset." + ins.id);
+    const bounds = L.latLngBounds(ins.bounds);
+    const fit = () => { place(); m.invalidateSize(); m.fitBounds(bounds, { padding: [3, 3] }); };
+    fit();
+    P.onResize(fit);
+    return { id: ins.id, bounds, map: m, has: (f) => bounds.contains(firstPoint(f.geometry)) };
+  });
+  // the main map's first view: the area without its insets, else the bounds given
+  P.mainBounds = (info, otherwise) => (info.main_bounds ? L.latLngBounds(info.main_bounds) : otherwise);
   // The year menu (#year-control, #year), as Barcelona's: the years given, oldest first, the chosen one selected; a
   // change reloads the page with the year in the address and the choices in `reset` cleared.
   P.yearMenu = (years, year, reset) => {

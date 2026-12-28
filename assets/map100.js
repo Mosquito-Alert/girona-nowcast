@@ -12,7 +12,9 @@
    its weather cell (data/series_cells_<year>.csv), whose square is outlined on the map, beside the province's; a place
    whose cell has no built-up area takes the nearest cell that has one. The chosen municipality, the cell and the
    transparency are kept in the address (#muni=170792&cell=p493cc6bb37e8&t=percent&year=2025). The cell's days are
-   shown for the years that have them. */
+   shown for the years that have them. An area far from the rest (Spain's Canary Islands, John, 28 December 2026: its
+   squares in an image of their own, the map's insets) is drawn again in an inset (regions.js P.insets); a click there
+   moves the main map to the municipality. */
 (function () {
   "use strict";
   const P = window.Portal, t = P.t;
@@ -62,7 +64,7 @@
     $("status").innerHTML = t("spatial.status_html", words);
     document.querySelectorAll("[data-i18n-html='spatial.what_html']").forEach((el) => { el.innerHTML = t("spatial.what_html", words); });
 
-    const map = P.baseMap("map", { minZoom: 7 });   // all of Catalonia fits a phone at 7
+    const map = P.baseMap("map", { minZoom: P.REGION.min_zoom || 7 });   // all of Catalonia fits a phone at 7; Spain needs 5
     map.createPane("fine");
     map.getPane("fine").style.zIndex = 350;                     // under the outlines
     const ALPHA = 0.8;
@@ -70,6 +72,15 @@
     let alpha = tIn != null && tIn !== "" && isFinite(+tIn) ? 1 - Math.min(100, Math.max(0, +tIn)) / 100 : ALPHA;
     const image = L.imageOverlay(P.dataUrl(m100.file), m100.bounds, { pane: "fine", opacity: alpha, className: "map-20m", interactive: false })
       .addTo(map);
+    // the insets (an area far from the rest): their own images, on the main map too, where the reader may pan
+    const insets = P.insets(map, info);
+    const insetImages = (m100.insets || []).flatMap((e) => {
+      const ins = insets.find((i) => i.id === e.id);
+      return [map, ...(ins ? [ins.map] : [])].map((m) => {
+        if (!m.getPane("fine")) { m.createPane("fine"); m.getPane("fine").style.zIndex = 350; }
+        return L.imageOverlay(P.dataUrl(e.file), e.bounds, { pane: "fine", opacity: alpha, className: "map-20m", interactive: false }).addTo(m);
+      });
+    });
     // the municipalities: their outlines, grey where the tiger mosquito is not recorded; under the pointer, its value
     const NONE = { fillColor: "#bdbdbd", fillOpacity: 0.45 };
     const style = (f) => {
@@ -94,15 +105,34 @@
         l.on("click", (e) => { l.closeTooltip(); cellsReady.then(() => choose(f.properties.muni, e.latlng)); });
       },
     }).addTo(map);
+    // in an inset: the outlines without tooltips (its edges would cut them); they come and go with the main map's
+    const insetOutlines = insets.map((ins) => {
+      const lay = L.geoJSON({ type: "FeatureCollection", features: geo.features.filter(ins.has) }, {
+        style,
+        onEachFeature: (f, l) => {
+          l.on("mouseover", () => l.setStyle({ weight: 2, color: P.INK, opacity: 1 }));
+          l.on("mouseout", () => lay.resetStyle(l));
+          l.on("click", () => cellsReady.then(() => {
+            const b = l.getBounds();
+            map.fitBounds(b, { maxZoom: 10, padding: [40, 40] });
+            choose(f.properties.muni, b.getCenter());
+          }));
+        },
+      }).addTo(ins.map);
+      return [ins.map, lay];
+    });
+    map.on("overlayadd overlayremove", (e) => {
+      if (e.layer === outlines) insetOutlines.forEach(([m, l]) => (e.type === "overlayadd" ? l.addTo(m) : m.removeLayer(l)));
+    });
     const layers = L.control.layers(null, { [t("map100.outlines")]: outlines }, { collapsed: false, position: "topright" }).addTo(map);
     const box = L.DomUtil.create("div", "map-transparency", layers.getContainer().querySelector(".leaflet-control-layers-list"));
     box.innerHTML = `<label for="map-transparency">${t("map.transparency")}</label>` +
       `<input id="map-transparency" type="range" min="0" max="100" step="5" value="${Math.round(100 * (1 - alpha))}">`;
     const range = box.querySelector("input");
-    range.addEventListener("input", () => { alpha = 1 - range.value / 100; image.setOpacity(alpha); });
+    range.addEventListener("input", () => { alpha = 1 - range.value / 100; [image, ...insetImages].forEach((i) => i.setOpacity(alpha)); });
     range.addEventListener("change", () => P.setState({ t: +range.value === Math.round(100 * (1 - ALPHA)) ? null : range.value }));
     L.DomEvent.disableClickPropagation(box);
-    map.fitBounds(image.getBounds(), { padding: [4, 4] });
+    map.fitBounds(P.mainBounds(info, image.getBounds()), { padding: [4, 4] });
     const legend = L.control({ position: "bottomright" });
     legend.onAdd = () => {
       const d = L.DomUtil.create("div", "map-legend");
@@ -119,7 +149,7 @@
 
     // ---- the chosen municipality: outlined on the map, a popup where it was clicked, its panel below the map; and the
     // place's weather cell (its square outlined dashed), its days below the panel ----
-    let chosen = null, outline = null, cell = null, cellOutline = null, cells = null;
+    let chosen = null, outline = [], cell = null, cellOutline = null, cells = null;
     const cellsReady = loadCells(year).then((c) => { cells = c && prepCells(c); return cells; });
     const popupHtml = (r) => `<strong>${r.name}</strong> (${r.comarca})<br>` +
       (r.in_range ? valueLine(r) + "<br>" + t("map100.popup.rank", { rank: rank.get(r.muni), n: inRange.length }) : t("muni.none")) +
@@ -135,8 +165,10 @@
       const f = geo.features.find((g) => g.properties.muni === m);
       if (!r || !f) return;
       chosen = r;
-      if (outline) map.removeLayer(outline);
-      outline = L.geoJSON(f, { interactive: false, style: { fill: false, color: P.INK, weight: 2.5, opacity: 1 } }).addTo(map);
+      // its outline on the main map and on the inset that holds it
+      outline.forEach(([om, l]) => om.removeLayer(l));
+      outline = [map, ...insets.filter((i) => i.has(f)).map((i) => i.map)].map((om) =>
+        [om, L.geoJSON(f, { interactive: false, style: { fill: false, color: P.INK, weight: 2.5, opacity: 1 } }).addTo(om)]);
       if (cells) chooseCell(latlng ? nearestCell(latlng) : cells.props.has(cellId) ? { cell: cellId, inside: true } : null);
       P.setState({ muni: m, cell: cell ? cell.cell : null });
       drawPlace();

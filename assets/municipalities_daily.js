@@ -107,7 +107,7 @@
     select.addEventListener("change", () => choose(select.value, true));
 
     // ---- map: the expected catch on the chosen day, or the index (grey where the tiger mosquito is not recorded) ----
-    const map = P.baseMap("map", { minZoom: 7 });   // all of Catalonia fits a phone at 7
+    const map = P.baseMap("map", { minZoom: P.REGION.min_zoom || 7 });   // all of Catalonia fits a phone at 7; Spain needs 5
     const NONE = "#e9e9e9";
     let color = null;
     const setColor = () => { color = measure === "index" ? P.indexColor(topIndex[part]) : P.colorFn(M, topCatch); };

@@ -223,7 +223,7 @@
   // opts.minZoom: how far out the reader may zoom (a province needs more than a city).
   P.baseMap = function (id, opts = {}) {
     const map = L.map(id, { scrollWheelZoom: false, zoomSnap: 0.25, zoomControl: false });
-    L.control.zoom({ zoomInTitle: t("map.zoom_in"), zoomOutTitle: t("map.zoom_out") }).addTo(map);
+    if (opts.zoom !== false) L.control.zoom({ zoomInTitle: t("map.zoom_in"), zoomOutTitle: t("map.zoom_out") }).addTo(map);
     map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
     if (R.basemap === "osm")
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -272,7 +272,8 @@
   //    prov and refProv: the provisional days of the series and of the reference, drawn dashed after the last
   //    day of each, with a lighter band; their tips say they are provisional.
   //    xDomain [from, to] (Dates) and yMax: fixed axes, so that charts drawn one above the other can be compared
-  //    (the city page's seasons); by default the axes follow the data.
+  //    (the city page's seasons); by default the axes follow the data. yFormat: the values' format on the axis (a
+  //    presence region's pages show the probability as the regional pages do, P.fmtIndex); by default the measure's.
   P.seriesChart = function (el, o) {
     const width = Math.max(300, Math.floor(el.clientWidth || 640));
     const color = P.COLOR[o.measure];
@@ -319,7 +320,7 @@
            ...(monthly ? { ticks: d3.utcMonth.every(width < 560 ? 2 : 1), tickFormat: P.fmtMonth }
                                                   : { ticks: 6, tickFormat: P.fmtDayShort }) },
       y: { label: null, grid: true, nice: true, zero: true, ...(o.yMax > 0 ? { domain: [0, o.yMax] } : {}),
-           tickFormat: o.measure === "presence" ? (x) => P.fmtPct(x, 0) : (x) => P.fmtNum(x, Number.isInteger(x) ? 0 : 1) },
+           tickFormat: o.yFormat || (o.measure === "presence" ? (x) => P.fmtPct(x, 0) : (x) => P.fmtNum(x, Number.isInteger(x) ? 0 : 1)) },
       marks,
     });
     el.replaceChildren(chart);
