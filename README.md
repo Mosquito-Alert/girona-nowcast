@@ -7,7 +7,7 @@ in English, Catalan and Spanish. This repository holds the site's code; every es
 each file. The site is a preview: it is still being built, and its pages and wording may change.
 
 The estimates come from the smart-trap model of the article *Nowcasting, Hindcasting, and Forecasting Urban Vector
-Mosquitoes for Public Health Decision-Making* (Palmer et al., submitted), developed for the
+Mosquitoes for Public Health Decision-Making* (Palmer et al., [preprint](https://doi.org/10.64898/2026.12.19.775505)), developed for the
 [Barcelona mosquito nowcast](https://labs.mosquitoalert.com/barcelona-nowcast/). It is fitted every morning to smart
 traps located in Barcelona municipality and Girona province, each trap with the weather of its own place (until
 28 December 2026, to smart traps located in Barcelona municipality only). It is run hour by hour at each ERA5-Land weather cell under the
@@ -27,7 +27,7 @@ libraries in `assets/vendor/` keep their own licences (the files beside them): d
 ## How to cite
 
 Palmer JRB, Eritja R, Sanpera-Calbet I, Montalvo T, Encarnação J, Michaelakis A, Molina I, Bartumeus F.
-Nowcasting, Hindcasting, and Forecasting Urban Vector Mosquitoes for Public Health Decision-Making. Submitted.
+Nowcasting, Hindcasting, and Forecasting Urban Vector Mosquitoes for Public Health Decision-Making. Preprint, bioRxiv: [doi:10.64898/2026.12.19.775505](https://doi.org/10.64898/2026.12.19.775505).
 Code: [doi:10.5281/zenodo.24609858](https://doi.org/10.5281/zenodo.24609858).
 
 ## Funding
