@@ -33,13 +33,16 @@
       const daily = dayYears.includes(year);
       // The provisional days are optional: without their files the series end with the last day issued.
       const inYear = (r) => r.date.getUTCFullYear() === year;
+      // with the newest year of daily estimates, also those past its 31 December: in the first days of January the new
+      // year has none of its own
+      const provOf = (r) => inYear(r) || (year === d3.max(dayYears) && r.date.getUTCFullYear() > year);
       const some = (p) => (daily ? p() : Promise.resolve([]));
       return Promise.all([some(() => P.csv(`data/series_municipalities_${year}.csv`)), some(() => P.csv("data/series_citywide.csv")),
                           some(() => P.csv("data/provisional_municipalities.csv").catch(() => [])),
                           some(() => P.csv("data/provisional_citywide.csv").catch(() => [])),
                           P.muniCsv(entry.municipalities.file), P.json("data/geo/municipalities.geojson")])
         .then(([rows, city, provRows, provCity, munis, geo]) =>
-          init(year, daily, rows, city.filter(inYear), provRows.filter(inYear), provCity.filter(inYear), info, entry, munis, geo));
+          init(year, daily, rows, city.filter(inYear), provRows.filter(provOf), provCity.filter(provOf), info, entry, munis, geo));
     })
     .catch(P.fail);
 
